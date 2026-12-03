@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
   var App = global.App, U = App.util, store = App.store;
-  var ROUTES = { home: '首页', practice: '刷题', exam: '考试', bank: '题库', wrong: '错题本', fav: '收藏', stats: '统计', settings: '设置' };
+  var ROUTES = { home: '首页', practice: '刷题', exam: '考试', plan: '复习计划', bank: '题库', wrong: '错题本', fav: '收藏', stats: '统计', settings: '设置' };
 
   function routeName() {
     var h = (location.hash || '').replace(/^#\/?/, '');
@@ -14,7 +14,7 @@
     U.$$('[data-nav]').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('data-nav') === name);
     });
-    var map = { bank: 'home', wrong: 'practice', fav: 'practice' };
+    var map = { bank: 'home', wrong: 'practice', fav: 'practice', plan: 'home' };
     var tab = map[name] || name;
     U.$$('.tabbar [data-nav]').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('data-nav') === tab);

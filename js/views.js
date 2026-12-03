@@ -40,7 +40,10 @@
     var s = chemHtml(q.stem)
       .replace(/（\s*）/g, '（<i class="blank"></i>）')
       .replace(/\(\s*\)/g, '（<i class="blank"></i>）');
-    return '<div class="qstem">' + s + '</div>';
+    var img = q.stemImg
+      ? '<img class="stem-img" src="' + esc(q.stemImg) + '" alt="题目插图">'
+      : '';
+    return '<div class="qstem">' + s + img + '</div>';
   }
   function optLetter(k) { return '<span class="ol">' + k + '</span>'; }
 
@@ -55,6 +58,7 @@
       return {
         k: o.k,
         t: o.t,
+        img: o.img,
         disp: changed ? String.fromCharCode(65 + i) : o.k
       };
     });
@@ -94,8 +98,11 @@
           if (q.answer.indexOf(o.k) >= 0) cls += ' right';
           else if (pickedArr.indexOf(o.k) >= 0) cls += ' wrong';
         }
-        html += '<button type="button" class="' + cls + '" data-pick="' + o.k + '">' +
-          optLetter(o.disp || o.k) + '<span class="otxt">' + chemHtml(o.t) + '</span>' +
+        var body = o.img
+          ? '<img class="opt-img" src="' + esc(o.img) + '" alt="选项 ' + esc(o.k) + '">'
+          : '<span class="otxt">' + chemHtml(o.t) + '</span>';
+        html += '<button type="button" class="' + cls + (o.img ? ' has-img' : '') + '" data-pick="' + o.k + '">' +
+          optLetter(o.disp || o.k) + body +
           (opts.reveal && q.answer.indexOf(o.k) >= 0 ? '<span class="mark">✓</span>' : '') +
           '</button>';
       });
@@ -298,6 +305,8 @@
         '<div class="ring-label"><b>' + Math.round(st.coverage * 100) + '%</b><span>已练习</span></div>' +
       '</div>' +
     '</section>';
+
+    if (Views.planStrip) html += Views.planStrip();
 
     html += '<section class="stat-row">' +
       statCard('已练习题目', fmtCount(st.answered) + '<span class="unit">题</span>', '覆盖 ' + pct(st.coverage), '', 'target') +
@@ -900,14 +909,22 @@
   var KIND_NAME = {};
   KIND_LIST.forEach(function (x) { KIND_NAME[x.k] = x.name; });
 
-  /* 考试大纲给的分值结构：整卷 150 分 */
+  /* 各科目的标准卷结构 */
   var PAPER_PRESETS = {
     '综合化学': {
+      total: 150,
       counts: { single: 40, multi: 0, judge: 20, short: 6, calc: 2, essay: 0 },
       scores: { single: 2, multi: 2, judge: 1, short: 5, calc: 10, essay: 10 },
       minutes: 120
     },
+    'HSE安全': {
+      total: 100,
+      counts: { single: 30, multi: 10, judge: 20, short: 0, calc: 0, essay: 0 },
+      scores: { single: 2, multi: 2, judge: 1, short: 5, calc: 10, essay: 10 },
+      minutes: 90
+    },
     '化工原理': {
+      total: 150,
       counts: { single: 50, multi: 10, judge: 20, short: 0, calc: 0, essay: 2 },
       scores: { single: 2, multi: 1, judge: 1, short: 5, calc: 10, essay: 10 },
       minutes: 120
@@ -931,6 +948,7 @@
       scores: Object.assign({}, p.scores),
       chapters: [],
       minutes: p.minutes,
+      target: p.total || 150,
       shuffle: false
     };
   }
@@ -943,6 +961,7 @@
       cfg.counts = Object.assign({}, p.counts);
       cfg.scores = Object.assign({}, p.scores);
       cfg.minutes = p.minutes;
+      cfg.target = p.total || 150;
     }
   }
 
@@ -978,7 +997,7 @@
     });
     h += '</div>';
     if (PAPER_PRESETS[cfg.subject]) {
-      h += '<div class="cfg-hint muted small">已套用「' + esc(cfg.subject) + ' 150 分标准卷」结构，可自由调整题数与分值。</div>';
+      h += '<div class="cfg-hint muted small">已套用「' + esc(cfg.subject) + ' ' + (cfg.target || 150) + ' 分标准卷」结构，可自由调整题数与分值。</div>';
     }
     h += '</div>';
 
@@ -1001,10 +1020,10 @@
     h += '</div></div>';
 
     var total = paperTotal(cfg);
-    h += '<div class="cfg-total ' + (total === 150 ? 'ok' : '') + '">' +
+    h += '<div class="cfg-total ' + (total === (cfg.target || 150) ? 'ok' : '') + '">' +
       '<span>总分</span><b id="exam-total">' + total + '</b><span>分</span>' +
       '<span class="muted small">&nbsp;共 ' + paperCount(cfg) + ' 题' +
-      (total === 150 ? ' · 标准卷' : ' · 非 150 分') + '</span></div>';
+      (total === (cfg.target || 150) ? ' · 标准卷' : ' · 非 ' + (cfg.target || 150) + ' 分') + '</span></div>';
 
     h += '<div class="cfg-sec"><h4>章节范围</h4><div class="chapter-picker">';
     store.chaptersOf(cfg.subject ? [cfg.subject] : []).forEach(function (c) {
@@ -1082,7 +1101,7 @@
     var cfg = S.examCfg || (S.examCfg = defaultCfg());
     var html = '<div class="page">' +
       '<div class="page-head"><h1>组卷考试</h1>' +
-        '<p class="muted">按科目与题型自动抽题，整卷 150 分，限时作答，交卷即时评分。</p></div>' +
+        '<p class="muted">按科目与题型自动抽题，题数与分值可调，限时作答，交卷即时评分。</p></div>' +
       '<div class="card">' + examConfigHtml(cfg) + '</div>' +
       '<div class="exam-start"><span class="muted">共 <b id="exam-count">' + paperCount(cfg) + '</b> 题 · <b id="exam-total2">' + paperTotal(cfg) + '</b> 分</span>' +
       '<div class="exam-start-actions">' +
@@ -1100,7 +1119,7 @@
       var t1 = root.querySelector('#exam-total');
       if (t1) t1.textContent = total;
       var box = root.querySelector('.cfg-total');
-      if (box) box.classList.toggle('ok', total === 150);
+      if (box) box.classList.toggle('ok', total === (cfg.target || 150));
       var t2 = root.querySelector('#exam-total2');
       if (t2) t2.textContent = total;
       var c1 = root.querySelector('#exam-count');
@@ -1552,10 +1571,11 @@
       var q = item.q;
       if (!q) return;
       h += '<div class="print-q"><div class="pq-stem">' + (i + 1) + '. ' + chemHtml(q.stem) +
+        (q.stemImg ? '<br><img src="' + esc(q.stemImg) + '" style="max-width:70%">' : '') +
         (item.score ? '<span class="pq-score">（' + item.score + ' 分）</span>' : '') + '</div>';
       if (q.options && q.options.length) {
         h += '<div class="pq-opts">' + q.options.map(function (o) {
-          return '<span>' + o.k + '. ' + chemHtml(o.t) + '</span>';
+          return '<span>' + o.k + '. ' + (o.img ? '<img src="' + esc(o.img) + '" style="max-width:120px;vertical-align:middle">' : chemHtml(o.t)) + '</span>';
         }).join('') + '</div>';
       }
       if (withAnswers) {

@@ -11,7 +11,9 @@
     history: 'qb.history.v1',
     days: 'qb.days.v1',
     customBank: 'qb.customBank.v1',
-    session: 'qb.session.v1'
+    session: 'qb.session.v1',
+    plan: 'qb.plan.v1',
+    plans: 'qb.plans.v1'
   };
 
   var DEFAULTS = {
@@ -139,6 +141,30 @@
   store.days = U.Storage.get(K.days, {});
   store.history = U.Storage.get(K.history, []);
   store.settings = Object.assign({}, DEFAULTS, U.Storage.get(K.settings, {}));
+  /* 复习计划：可以有多套（全部科目 / 综合化学 / 化工原理 各自一套） */
+  store.plans = U.Storage.get(K.plans, null);
+  if (!store.plans) {
+    var legacyPlan = U.Storage.get(K.plan, null);
+    store.plans = legacyPlan ? [{
+      id: 'p' + (legacyPlan.created || Date.now()),
+      date: legacyPlan.date,
+      subject: legacyPlan.subject || '',
+      created: legacyPlan.created || Date.now()
+    }] : [];
+  }
+  store.savePlans = function () { U.Storage.set(K.plans, store.plans); };
+
+  /* 每天「碰过几道题」——按每题最近一次作答时间算，重复刷同一题只算一次 */
+  store.dayCounts = function () {
+    var out = {};
+    for (var id in store.progress) {
+      var p = store.progress[id];
+      if (!p || !p.t) continue;
+      var dk = U.dayKey(p.t);
+      out[dk] = (out[dk] || 0) + 1;
+    }
+    return out;
+  };
 
   var saveProgress = U.debounce(function () {
     U.Storage.set(K.progress, store.progress);

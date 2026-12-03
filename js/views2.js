@@ -569,6 +569,325 @@
     return { html: html };
   };
 
+  /* ================= 复习计划 ================= */
+
+  var planView = { sel: null, adding: false };
+
+  /* 把计划换算成「还剩几天 / 还剩几题 / 每天几题」 */
+  function planInfo(p) {
+    if (!p || !p.date) return null;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var end = new Date(p.date + 'T00:00:00');
+    if (isNaN(end.getTime())) return null;
+    var daysLeft = Math.round((end - today) / 86400000) + 1;
+    var expired = daysLeft <= 0;
+    if (daysLeft < 1) daysLeft = 1;
+
+    var pool = store.validQuestions.filter(function (q) {
+      if (p.subject && q.subjectId !== p.subject) return false;
+      return true;
+    });
+    var covered = 0;
+    pool.forEach(function (q) { if (store.progress[q.id]) covered++; });
+    var remain = Math.max(0, pool.length - covered);
+    var daily = Math.max(1, Math.ceil(remain / daysLeft));
+
+    var counts = store.dayCounts();
+    var todayKey = U.dayKey();
+    var todayDone = counts[todayKey] || 0;
+
+    return {
+      plan: p, pool: pool, daysLeft: daysLeft, expired: expired,
+      total: pool.length, covered: covered, remain: remain,
+      daily: daily, todayKey: todayKey, todayDone: todayDone,
+      counts: counts,
+      label: p.subject || '全部科目'
+    };
+  }
+
+  function planDateChips(active) {
+    var out = '';
+    [30, 20, 15, 10, 7, 3].forEach(function (n) {
+      out += '<button class="chip chip-btn ' + (active === n ? 'on' : '') + '" data-days="' + n + '">还有 ' + n + ' 天</button>';
+    });
+    return out;
+  }
+
+  function addDays(n) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + n - 1);   // 含今天
+    return U.fmtDate(d.getTime());
+  }
+
+  function daysFromToday(dateStr) {
+    var end = new Date(dateStr + 'T00:00:00');
+    if (isNaN(end.getTime())) return null;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.max(1, Math.round((end - today) / 86400000) + 1);
+  }
+
+  function planSetupHtml(prefill) {
+    prefill = prefill || {};
+    var dateVal = prefill.date || addDays(30);
+    var dLeft = daysFromToday(dateVal);
+    var subj = prefill.subject || '';
+
+    var h = '<div class="page">' +
+      '<div class="page-head"><h1>' + (prefill.id ? '修改计划' : '新建计划') + '</h1>' +
+        '<p class="muted">定个考试日期，网站会把剩下的题平摊到每天，并跟踪完成情况。</p></div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>还有多少天</h2><span class="muted">含今天</span></div>' +
+        '<div class="chips" id="plan-days">' + planDateChips(dLeft) + '</div>' +
+        '<div class="plan-date-row">' +
+          '<label class="muted small">考试日期</label>' +
+          '<input type="date" class="input" id="plan-date" value="' + dateVal + '">' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>复习范围</h2><span class="muted">每个范围可以各有一套计划</span></div>' +
+        '<div class="chips" id="plan-subject">' +
+          '<button class="chip chip-btn ' + (!subj ? 'on' : '') + '" data-sub="">全部科目 <i>' + fmtCount(store.validQuestions.length) + '</i></button>' +
+          store.subjects.map(function (s) {
+            var n = store.validQuestions.filter(function (q) { return q.subjectId === s.name; }).length;
+            return '<button class="chip chip-btn ' + (subj === s.name ? 'on' : '') + '" data-sub="' + esc(s.name) + '">' +
+              esc(s.name) + ' <i>' + fmtCount(n) + '</i></button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="exam-start">' +
+        '<span class="muted" id="plan-preview">—</span>' +
+        '<div class="exam-start-actions">' +
+          (prefill.id ? '<button class="btn btn-ghost" data-act="plan-cancel">取消</button>' : '') +
+          '<button class="btn btn-primary btn-lg" data-act="plan-create">' + (prefill.id ? '保存' : '生成计划') + '</button>' +
+        '</div>' +
+      '</div></div>';
+
+    return {
+      html: h,
+      mount: function (root) {
+        var dateInp = root.querySelector('#plan-date');
+        var subject = subj;
+        var pickDays = dLeft;
+
+        function previewText(dateStr, sub) {
+          var days = daysFromToday(dateStr);
+          if (!days) return '请选择考试日期';
+          var pool = store.validQuestions.filter(function (q) { return !sub || q.subjectId === sub; });
+          var covered = 0;
+          pool.forEach(function (q) { if (store.progress[q.id]) covered++; });
+          var remain = Math.max(0, pool.length - covered);
+          return '还有 <b>' + days + '</b> 天 · 剩余 <b>' + fmtCount(remain) + '</b> 题 · 每天约 <b>' +
+            Math.max(1, Math.ceil(remain / days)) + '</b> 题';
+        }
+
+        function refresh() {
+          $$('#plan-days .chip', root).forEach(function (b) {
+            b.classList.toggle('on', parseInt(b.getAttribute('data-days'), 10) === pickDays);
+          });
+          $$('#plan-subject .chip', root).forEach(function (b) {
+            b.classList.toggle('on', (b.getAttribute('data-sub') || '') === subject);
+          });
+          var pv = root.querySelector('#plan-preview');
+          if (pv) pv.innerHTML = previewText(dateInp.value, subject);
+        }
+
+        U.on(root, 'click', '[data-days]', function (e, b) {
+          pickDays = parseInt(b.getAttribute('data-days'), 10);
+          dateInp.value = addDays(pickDays);
+          refresh();
+        });
+        U.on(root, 'click', '[data-sub]', function (e, b) {
+          subject = b.getAttribute('data-sub') || '';
+          refresh();
+        });
+        dateInp.addEventListener('change', function () { pickDays = -1; refresh(); });
+
+        U.on(root, 'click', '[data-act="plan-cancel"]', function () {
+          planView.adding = false;
+          App.render();
+        });
+
+        U.on(root, 'click', '[data-act="plan-create"]', function () {
+          var d = dateInp.value;
+          if (!d) { U.toast('先选个考试日期', 'warn'); return; }
+          var plans = store.plans || (store.plans = []);
+          var same = plans.filter(function (x) { return (x.subject || '') === subject && x.id !== prefill.id; })[0];
+          if (same) {
+            same.date = d;          // 同范围已经有计划 → 直接改日期
+            planView.sel = same.id;
+            U.toast('「' + (subject || '全部科目') + '」已经有计划，已更新它的日期');
+          } else if (prefill.id) {
+            var cur = plans.filter(function (x) { return x.id === prefill.id; })[0];
+            if (cur) { cur.date = d; cur.subject = subject; planView.sel = cur.id; }
+            U.toast('已保存');
+          } else {
+            var np = { id: 'p' + Date.now(), date: d, subject: subject, created: Date.now() };
+            plans.push(np);
+            planView.sel = np.id;
+            U.toast('计划已生成');
+          }
+          store.savePlans();
+          planView.adding = false;
+          App.render();
+        });
+
+        refresh();
+      }
+    };
+  }
+
+  Views.plan = function () {
+    var plans = store.plans || [];
+    if (planView.adding || !plans.length) return planSetupHtml(planView.editing || null);
+
+    var sel = plans.filter(function (p) { return p.id === planView.sel; })[0] || plans[0];
+    planView.sel = sel.id;
+    var info = planInfo(sel);
+    if (!info) return planSetupHtml(sel);
+
+    var donePct = Math.min(1, info.todayDone / info.daily);
+    var masterPct = info.total ? info.covered / info.total : 0;
+    var over = Math.max(0, info.todayDone - info.daily);
+
+    var html = '<div class="page">' +
+      '<div class="page-head"><h1>复习计划</h1>' +
+        '<p class="muted">目标日 ' + esc(sel.date) + ' · ' + esc(info.label) + '</p></div>';
+
+    /* 计划切换条 */
+    html += '<div class="plan-tabs">';
+    plans.forEach(function (p) {
+      var pi = planInfo(p);
+      html += '<button class="plan-tab ' + (p.id === sel.id ? 'on' : '') + '" data-plan="' + p.id + '">' +
+        '<span class="pt-name">' + esc(p.subject || '全部科目') + '</span>' +
+        '<span class="pt-meta">' + (pi ? pi.daysLeft + ' 天 · ' + pi.daily + ' 题/天' : '日期无效') + '</span>' +
+        '</button>';
+    });
+    html += '<button class="plan-tab add" data-act="plan-add"><span class="pt-name">＋ 新建计划</span></button>';
+    html += '</div>';
+
+    if (info.expired) {
+      html += '<div class="alert alert-warn">这个计划的考试日期已经过了，可以改个日期或新建一个。</div>';
+    }
+
+    html += '<section class="stat-row">' +
+      ui.statCard('距考试', info.daysLeft + '<span class="unit">天</span>', info.expired ? '已过期' : '含今天', '', 'target') +
+      ui.statCard('还需复习', fmtCount(info.remain) + '<span class="unit">题</span>', '共 ' + fmtCount(info.total) + ' 题', 'tone-blue', 'pulse') +
+      ui.statCard('每天题量', info.daily + '<span class="unit">题</span>', '按剩余天数平摊', 'tone-amber', 'flame') +
+      ui.statCard('总进度', Math.round(masterPct * 100) + '<span class="unit">%</span>', '已练 ' + fmtCount(info.covered) + ' 题', 'tone-green', 'target') +
+      '</section>';
+
+    /* 今日 */
+    html += '<section class="card plan-today">' +
+      '<div class="card-head"><h2>今天的任务</h2><span class="muted">' + esc(info.todayKey) + '</span></div>' +
+      '<div class="plan-today-main">' +
+        '<div class="plan-big"><b>' + Math.min(info.todayDone, info.daily) + '</b><span> / ' + info.daily + ' 题</span></div>' +
+        '<div class="plan-today-bar">' + ui.progressBar(donePct) +
+          '<div class="muted small">' +
+            (donePct >= 1
+              ? '今天的任务完成了' + (over > 0 ? '，今天共做了 ' + info.todayDone + ' 题' : '')
+              : '还差 ' + (info.daily - info.todayDone) + ' 题') +
+          '</div>' +
+        '</div>' +
+        '<div class="plan-actions">' +
+          (info.remain > 0
+            ? '<button class="btn btn-primary" data-act="plan-start">开始今天的学习</button>'
+            : '<button class="btn btn-primary" data-act="plan-review">开始复习（全量）</button>') +
+          '<button class="btn btn-ghost" data-act="plan-edit">修改</button>' +
+          '<button class="btn btn-text" data-act="plan-del">删除</button>' +
+        '</div>' +
+      '</div>' +
+      '</section>';
+
+    /* 日历条 */
+    var cells = '';
+    var shown = Math.min(info.daysLeft, 60);
+    for (var i = 0; i < shown; i++) {
+      var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i);
+      var key = U.fmtDate(d.getTime());
+      var got = info.counts[key] || 0;
+      var cls = 'plan-day';
+      if (got >= info.daily) cls += ' done';
+      else if (got > 0) cls += ' part';
+      else if (key < info.todayKey) cls += ' miss';
+      if (key === info.todayKey) cls += ' today';
+      cells += '<div class="' + cls + '" title="' + key + '：' + got + ' 题">' +
+        '<span class="pd-num">' + d.getDate() + '</span>' +
+        '<span class="pd-dot"></span>' +
+        '</div>';
+    }
+    html += '<section class="card"><div class="card-head"><h2>进度日历</h2>' +
+      '<span class="muted">绿 = 当天达标，橙 = 做了一部分，红 = 已过未达标</span></div>' +
+      '<div class="plan-cal">' + cells + '</div></section>';
+
+    html += '</div>';
+
+    return {
+      html: html,
+      mount: function (root) {
+        U.on(root, 'click', '[data-plan]', function (e, b) {
+          planView.sel = b.getAttribute('data-plan');
+          App.render();
+        });
+        U.on(root, 'click', '[data-act="plan-add"]', function () {
+          planView.adding = true;
+          planView.editing = null;
+          App.render();
+        });
+        U.on(root, 'click', '[data-act="plan-edit"]', function () {
+          planView.adding = true;
+          planView.editing = sel;
+          App.render();
+        });
+        U.on(root, 'click', '[data-act="plan-del"]', function () {
+          if (!confirm('删除「' + info.label + '」这个计划？（练习记录不受影响）')) return;
+          store.plans = (store.plans || []).filter(function (x) { return x.id !== sel.id; });
+          store.savePlans();
+          planView.sel = store.plans.length ? store.plans[0].id : null;
+          U.toast('已删除');
+          App.render();
+        });
+        U.on(root, 'click', '[data-act="plan-start"]', function () {
+          var left = Math.max(1, info.daily - info.todayDone);
+          var pool = info.pool.filter(function (q) { return !store.progress[q.id]; });
+          var picked = U.shuffle(pool).slice(0, Math.min(left, pool.length)).map(function (q) { return q.id; });
+          if (!picked.length) { U.toast('这个范围的题都做过了，换成复习模式吧'); return; }
+          App.startPracticeByIds(picked);
+        });
+        U.on(root, 'click', '[data-act="plan-review"]', function () {
+          var picked = U.shuffle(info.pool.slice()).slice(0, info.daily).map(function (q) { return q.id; });
+          if (!picked.length) { U.toast('没有可复习的题目'); return; }
+          App.startPracticeByIds(picked);
+        });
+      }
+    };
+  };
+
+  /* 首页上的小条：有计划才显示，多个计划时显示最紧急的那个 */
+  Views.planStrip = function () {
+    var plans = store.plans || [];
+    if (!plans.length) return '';
+    var infos = plans.map(planInfo).filter(Boolean);
+    if (!infos.length) return '';
+    infos.sort(function (a, b) { return a.daysLeft - b.daysLeft; });
+    var info = infos[0];
+    var done = Math.min(info.todayDone, info.daily);
+    var left = Math.max(0, info.daily - info.todayDone);
+    var more = infos.length > 1 ? '<span class="ps-more">共 ' + infos.length + ' 个计划</span>' : '';
+    return '<a class="plan-strip" href="#/plan">' +
+      '<div class="ps-left">' +
+        '<span class="ps-days">' + info.daysLeft + '</span>' +
+        '<span class="ps-unit">天</span>' +
+        '<span class="ps-sep"></span>' +
+        '<span class="ps-text">' + esc(info.label) + ' · 今天 ' + done + '/' + info.daily + ' 题' +
+        (left ? '（还差 ' + left + '）' : '（已完成）') + '</span>' +
+        more +
+      '</div>' +
+      '<div class="ps-bar">' + ui.progressBar(info.daily ? done / info.daily : 0) + '</div>' +
+      '<span class="ps-go">去复习 ›</span>' +
+      '</a>';
+  };
+
   /* ================= 设置 ================= */
   /* 把 [11,12,18,...] 压缩成「11、12、18、……、61–69」 */
   function compressNums(nums) {

@@ -1847,3 +1847,124 @@ body::after { bottom: calc(-22vw - var(--bg-shift, 0px)); }
 @media (prefers-reduced-motion: reduce) {
   .hero-ring::before { animation: none; }
 }
+/* =============================================================
+   复习计划
+   ============================================================= */
+.plan-date-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.plan-date-row .input { width: 190px; padding: 9px 12px; }
+
+/* 今日任务 */
+.plan-today-main { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.plan-big { display: flex; align-items: baseline; gap: 2px; }
+.plan-big b {
+  font-size: 34px; font-weight: 750; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, var(--accent), var(--accent-3));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.plan-big span { color: var(--muted); font-size: 14px; }
+.plan-today-bar { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 7px; }
+.plan-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* 日历条 */
+.plan-cal {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 8px;
+}
+.plan-day {
+  position: relative; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px;
+  height: 50px; border-radius: 11px;
+  background: var(--surface-2); border: 1px solid var(--line-2);
+  font-size: 12.5px; color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pd-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.plan-day.done { background: var(--green-soft); border-color: rgba(16, 185, 129, .3); color: var(--green); }
+.plan-day.done .pd-dot { background: var(--green); }
+.plan-day.part { background: var(--amber-soft); border-color: rgba(245, 158, 11, .3); color: var(--amber); }
+.plan-day.part .pd-dot { background: var(--amber); }
+.plan-day.miss { background: var(--red-soft); border-color: rgba(239, 68, 68, .25); color: var(--red); }
+.plan-day.miss .pd-dot { background: var(--red); }
+.plan-day.today { box-shadow: 0 0 0 2px var(--accent-soft); border-color: var(--accent); }
+
+/* 首页小条 */
+.plan-strip {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 20px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 10px 26px -18px rgba(16, 24, 64, .3);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  transition: transform .18s, box-shadow .18s;
+}
+.plan-strip:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 16px 34px -18px rgba(16, 24, 64, .35); }
+.ps-left { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.ps-days { font-size: 26px; font-weight: 750; letter-spacing: -.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ps-unit { font-size: 12px; color: var(--muted); }
+.ps-sep { width: 1px; height: 14px; background: var(--line); margin: 0 8px; align-self: center; }
+.ps-text { font-size: 13.5px; color: var(--text-2); }
+.ps-bar { flex: 1; min-width: 100px; }
+.ps-go { font-size: 13px; font-weight: 650; color: var(--accent); white-space: nowrap; }
+
+@media (max-width: 780px) {
+  .plan-today-main { gap: 14px; }
+  .plan-big b { font-size: 28px; }
+  .plan-cal { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+  .plan-day { height: 44px; font-size: 11.5px; }
+  .plan-strip { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  .ps-bar { order: 3; flex-basis: 100%; }
+}
+/* 计划切换条 */
+.plan-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.plan-tab {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  padding: 10px 16px; border-radius: 13px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line);
+  color: var(--text-2); font: inherit; text-align: left;
+  transition: all .18s;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.plan-tab:hover { border-color: var(--accent); color: var(--text); }
+.plan-tab.on {
+  background: var(--accent-soft); border-color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 20px -14px rgba(91, 84, 240, .8);
+}
+.pt-name { font-size: 13.5px; font-weight: 650; }
+.pt-meta { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.plan-tab.add { justify-content: center; border-style: dashed; }
+.plan-tab.add .pt-name { color: var(--accent); }
+.ps-more {
+  font-size: 11.5px; color: var(--muted);
+  padding: 1px 7px; border-radius: 6px; background: var(--surface-2);
+  margin-left: 6px;
+}
+@media (max-width: 780px) {
+  .plan-tab { padding: 8px 12px; }
+  .pt-name { font-size: 12.5px; }
+}
+/* =============================================================
+   插图题：题干配图 / 选项配图
+   ============================================================= */
+.stem-img {
+  display: block; max-width: 100%; height: auto;
+  margin: 14px 0 4px; border-radius: 10px;
+  background: #fff; padding: 6px;
+  border: 1px solid var(--line-2);
+}
+[data-theme="dark"] .stem-img { background: #f7f8fc; }
+
+.opt.has-img { align-items: center; }
+.opt-img {
+  display: block; max-width: 100%; height: auto;
+  max-height: 132px; object-fit: contain;
+  border-radius: 8px; background: #fff; padding: 5px 8px;
+  border: 1px solid var(--line-2);
+  margin: 2px 0;
+}
+[data-theme="dark"] .opt-img { background: #f7f8fc; }
+.opt.has-img .mark { align-self: center; }
+
+/* 打印时保留插图 */
+.pq-opts img, .pq-stem img { max-width: 100%; }
