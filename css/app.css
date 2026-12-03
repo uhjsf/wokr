@@ -1968,3 +1968,10 @@ body::after { bottom: calc(-22vw - var(--bg-shift, 0px)); }
 
 /* 打印时保留插图 */
 .pq-opts img, .pq-stem img { max-width: 100%; }
+/* 底部导航 6 项时收紧字距 */
+.tabbar a { font-size: 11.5px; padding: 8px 0; letter-spacing: -.01em; }
+.tabbar a span { display: block; white-space: nowrap; }
+@media (max-width: 380px) {
+  .tabbar a { font-size: 10.5px; }
+  .tabbar { left: 8px; right: 8px; padding: 5px; }
+}

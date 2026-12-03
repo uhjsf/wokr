@@ -354,6 +354,7 @@
         '<a class="quick" href="#/practice" data-act="start-practice"><b>随机刷题</b><span>按章节与题型随机抽题</span></a>' +
         '<a class="quick" href="#/exam"><b>组卷考试</b><span>按分值自动出卷并限时评分</span></a>' +
         '<a class="quick" href="#/wrong"><b>错题重刷</b><span>' + fmtCount(st.wrong) + ' 道待消化</span></a>' +
+        '<a class="quick" href="#/plan"><b>复习计划</b><span>' + (store.plans && store.plans.length ? '已定 ' + store.plans.length + ' 套计划' : '按考试日期分配每天题量') + '</span></a>' +
         '<a class="quick" href="#/bank"><b>题库管理</b><span>搜索、筛选、导入、导出</span></a>' +
       '</div>' +
     '</section>';

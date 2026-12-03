@@ -14,7 +14,7 @@
     U.$$('[data-nav]').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('data-nav') === name);
     });
-    var map = { bank: 'home', wrong: 'practice', fav: 'practice', plan: 'home' };
+    var map = { bank: 'home', wrong: 'practice', fav: 'practice' };
     var tab = map[name] || name;
     U.$$('.tabbar [data-nav]').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('data-nav') === tab);
