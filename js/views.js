@@ -536,7 +536,7 @@
     return ids;
   }
 
-  function startPractice(f, presetPool) {
+  function startPractice(f, presetPool, planId) {
     var pool = presetPool || buildPool(f);
     if (!pool.length) {
       U.toast('没有符合条件的题目，换个筛选条件试试', 'warn');
@@ -550,7 +550,8 @@
       startedAt: Date.now(),
       filter: f || defaultFilter(),
       shuffle: !!store.settings.shuffleOptions,
-      order: {}
+      order: {},
+      planId: planId || null
     };
     if (location.hash.indexOf('#/practice') < 0) location.hash = '#/practice';
     else App.render();
@@ -700,6 +701,7 @@
         // 单选 / 判断：立即判定
         s.answers[q.id] = { picked: [pick], done: true, ok: QB.judgeAnswer(q, [pick]) };
         store.record(q, s.answers[q.id].ok);
+        if (s.planId && App.planMark) App.planMark(s.planId, q.id);
         saveSession();
         refreshCard(root);
         if (store.settings.autoNext && s.answers[q.id].ok) {
@@ -728,6 +730,7 @@
           st2.ok = QB.judgeAnswer(q2, st2.picked);
           s.answers[q2.id] = st2;
           store.record(q2, st2.ok);
+          if (s.planId && App.planMark) App.planMark(s.planId, q2.id);
           saveSession();
           refreshCard(root);
           break;
@@ -763,6 +766,7 @@
           st4.ok = yes;
           st4.submitted = true;
           store.recordEssay(q4, yes);
+          if (s.planId && App.planMark) App.planMark(s.planId, q4.id);
           saveSession();
           refreshCard(root);
           break;
@@ -1601,7 +1605,7 @@
   App.practiceHotkey = handleHotkey;
   App.openPracticeSetup = openPracticeSetup;
   App.printPaper = printPaper;
-  App.startPracticeByIds = function (ids) {
-    startPractice({ chapters: [], types: [], range: 'all', limit: 0, order: 'none' }, ids.slice());
+  App.startPracticeByIds = function (ids, planId) {
+    startPractice({ chapters: [], types: [], range: 'all', limit: 0, order: 'none' }, ids.slice(), planId);
   };
 })(window);
